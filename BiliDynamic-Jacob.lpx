@@ -1,0 +1,9 @@
+#!name = B站动态恢复（Jacob 补丁）
+#!desc = 放在 Jacob 下方并同时启用。仅当底栏是 Jacob 的「首页、我的」两项布局时，在中间补回「动态」。停用后重新打开哔哩哔哩即可恢复 Jacob 布局。
+#!system = iOS
+#!date = 2026-12-29
+#!tag = 哔哩哔哩,界面
+
+[Rewrite]
+# Jacob 的首页规则将底栏固定为第 1 位的「首页」和第 5 位的「我的」。保留两个原条目，只调整「我的」位置。
+response if ${url} ~= /^https:\/\/app\.bilibili\.com\/x\/resource\/show\/tab\/v2\?/ && ${response.status} == 200 then response.json.jq(`if (try (.code == 0 and (.data.bottom | type == "array" and map([.id, .tab_id, .pos]) == [[177, "home", 1], [181, "我的Bottom", 5]])) catch false) then .data.bottom |= [.[0], {"id":179,"pos":2,"name":"动态","tab_id":"dynamic","uri":"bilibili://following/home/","icon":"http://i0.hdslb.com/bfs/archive/86dfbe5fa32f11a8588b9ae0fccb77d3c27cedf6.png","icon_selected":"http://i0.hdslb.com/bfs/archive/25b658e1f6b6da57eecba328556101dbdcb4b53f.png"}, (.[1] + {"pos":3})] else . end`)

@@ -1,0 +1,19 @@
+#!name = 自如广告与直播过滤
+#!desc = 拦截开屏和整租、合租搜索页的广告请求，停止首页及房源列表的直播预览。直播卡片和已缓存的广告仍可能显示，手动观看同一直播流也会受影响。
+#!system = iOS,iPadOS
+#!date = 2026-12-29
+#!tag = 去广告,自如
+
+[Rule]
+# 自如 7.21.2 的直播预览走此端口。只拦直播流，保留其他端口和房源图片、视频。
+AND,((DOMAIN,mlive.ziroom.com),(DEST-PORT,1935),(PROTOCOL,TCP)),REJECT
+
+[Rewrite]
+# 开屏投放与品牌启动图分开，保留同一主机上的首页和业务提醒。
+request if ${url} ~= /^https:\/\/ztoread\.ziroom\.com\/ymerApi\/v1\/index\/open\.json(?:\?|$)/ then reject(204)
+
+# 搜索和排序会单独请求广告。限定整租、合租搜索来源，放行房源列表及筛选。
+request if ${url} ~= /^https:\/\/ztoread\.ziroom\.com\/ymerApi\/v1\/advert\/info\.json(?:\?|$)/ && ${request.header['pagesource']} ~= /^homepage_new8-[01]_search$/ then reject(204)
+
+[Mitm]
+hostname = ztoread.ziroom.com

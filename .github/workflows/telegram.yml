@@ -1,0 +1,45 @@
+name: 更新 Telegram 分流
+run-name: 更新 Telegram 分流
+
+on:
+  schedule:
+    - cron: '53 20 * * *' # 每天北京时间 04:53
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/build_telegram.py
+      - tests/test_telegram.py
+      - .github/workflows/telegram.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: telegram-main
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: 检查 Telegram 域名和网段
+        run: python3 -m unittest discover -s tests -p test_telegram.py
+      - name: 合并 Telegram 分流规则
+        run: python3 scripts/build_telegram.py
+      - name: 只提交内容发生变化的订阅
+        run: |
+          git add -- rules/Telegram.list
+          if git diff --cached --quiet -- rules/Telegram.list; then
+            echo "Telegram 规则没有变化"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m '自动更新 Telegram 分流规则' -- rules/Telegram.list
+          git push origin HEAD:main

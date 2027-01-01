@@ -1,0 +1,45 @@
+name: 更新流媒体分流
+run-name: 更新流媒体分流
+
+on:
+  schedule:
+    - cron: '37 20 * * *' # 每天北京时间 04:37
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/build_streaming.py
+      - tests/test_streaming.py
+      - .github/workflows/streaming.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: streaming-main
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: 检查域名去重与上游校验
+        run: python3 -m unittest discover -s tests -p test_streaming.py
+      - name: 合并 YouTube、Media Intl 与 TikTok
+        run: python3 scripts/build_streaming.py
+      - name: 只提交内容发生变化的订阅
+        run: |
+          git add -- rules/Streaming.list
+          if git diff --cached --quiet -- rules/Streaming.list; then
+            echo "流媒体规则没有变化"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m '自动更新 Streaming 流媒体分流规则' -- rules/Streaming.list
+          git push origin HEAD:main

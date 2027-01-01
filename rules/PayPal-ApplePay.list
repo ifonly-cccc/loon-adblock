@@ -1,0 +1,24 @@
+# PayPal 与 Apple Pay
+# 仅维护 PayPal 及其结账和验证服务、Apple Pay 网页支付和跨设备扫码。
+# 本文件是 Payment.list 的补充来源。使用合并订阅时无需再单独添加。
+
+# 包含 paypal 的域名，涵盖地区入口、收款链接和静态资源
+DOMAIN-KEYWORD,paypal
+
+# 部分 PayPal 收款短链先访问 py.pl，再跳转到 www.paypal.com
+DOMAIN,py.pl
+
+# Braintree 结账与 Cardinal 银行卡验证的域名不含 paypal，单独匹配
+DOMAIN-SUFFIX,braintreegateway.com
+DOMAIN-SUFFIX,braintree-api.com
+DOMAIN-SUFFIX,cardinalcommerce.com
+DOMAIN-SUFFIX,cardinaltrusted.com
+
+# Apple Pay 网页支付窗口、SDK 与支付服务
+DOMAIN-SUFFIX,pay.apple.com
+DOMAIN,applepay.cdn-apple.com
+DOMAIN,smp-paymentservices.apple.com
+DOMAIN,cn-smp-paymentservices.apple.com
+
+# Apple Pay 跨设备扫码通信
+DOMAIN,paymentrelayservice.apple.com

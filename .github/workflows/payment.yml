@@ -1,0 +1,43 @@
+name: 更新支付分流
+run-name: 更新支付分流
+
+on:
+  schedule:
+    - cron: '17 20 * * *' # 每天北京时间 04:17
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - rules/PayPal-ApplePay.list
+      - scripts/build_payment.py
+      - .github/workflows/payment.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: payment-main
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: 合并支付规则
+        run: python3 scripts/build_payment.py
+      - name: 只提交有变化的订阅
+        run: |
+          git add -- rules/Payment.list
+          if git diff --cached --quiet -- rules/Payment.list; then
+            echo "支付规则没有变化"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m '自动更新 Payment 支付分流规则' -- rules/Payment.list
+          git push origin HEAD:main

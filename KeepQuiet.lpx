@@ -1,0 +1,24 @@
+#!name = Keep 开屏过滤与双栏
+#!desc = 仅保留「运动」和「我的」，冷启动默认选中健身房训练。过滤开屏广告和「今日概览」的 AI 洞察卡片，保留品牌启动图。
+#!system = iOS,iPadOS
+#!date = 2026-12-27
+#!tag = 去广告,Keep
+
+[Rewrite]
+# Keep 9.1.70 下发的默认页是课程。两项都存在时才替换底栏，沿用各自的原始配置。
+response if ${url} ~= /^https:\/\/api\.gotokeep\.com\/config\/v3\/basic\/?(?:\?|$)/ && ${response.status} == 200 then response.json.jq(`if (.data?.bottomBarControl?.tabs? | type) == "array" then .data.bottomBarControl |= ((.tabs | map(select(.tabType? == "dynamic_sports"))[0]) as $sport | (.tabs | map(select(.tabType? == "personal"))[0]) as $mine | if $sport and $mine then .tabs = [$sport,$mine] | .defaultTab = $sport.tabType else . end) else . end`)
+
+# Keep 9.1.170 冷启动时，常用列表中有健身房训练才选中它。保留列表和手动切换行为。
+response if ${url} ~= /^https:\/\/api\.gotokeep\.com\/pencil-webapp\/play\/v1\/games\/?\?(?:[^&#]*&)*scene=coldStart(?:&|$)/ && ${response.status} == 200 then response.json.jq(`if (.data?.games? | type) == "array" and (.data.focusGameType | type) == "string" and any(.data.games[]; .gameType? == "traditionalGymTraining") then .data.focusGameType = "traditionalGymTraining" else . end`)
+
+# Keep 9.1.170「我的」今日概览只移除 AI 洞察卡片，保留其他卡片及其内嵌的分析内容。
+response if ${url} ~= /^https:\/\/api\.gotokeep\.com\/feynman\/v5\/data-center\/home\/overview\/?(?:\?|$)/ && ${response.status} == 200 then response.json.jq(`if (.data?.cardList? | type) == "array" then .data.cardList |= map(select((.type? // null) != "OVERVIEW_ANALYSIS_CARD")) else . end`)
+
+# 只处理开屏位 100000，保留其他广告位和同路径下的其他请求。
+response if ${url} ~= /^https:\/\/kad\.gotokeep\.com\/op-engine-webapp\/v1\/ad\/?\?(?:[^&#]*&)*spotId=100000(?:&|$)/ then response.body.mock("json", `{"errorCode":0,"text":"","data":{"hasAd":0,"spotId":"100000"},"ok":true}`, 200)
+
+# 两家广告平台的配置均为 JSON 字符串，移除开屏项后仍返回字符串。
+response if ${url} ~= /^https:\/\/api\.gotokeep\.com\/op-engine-webapp\/v1\/configs\/?(?:\?|$)/ && ${response.status} == 200 then response.json.jq(`def dropSplash: . as $raw | try (fromjson | if .["100000"]?.templateType? == "splash" then del(.["100000"]) | tojson else $raw end) catch $raw; if (.data? | type) == "object" then .data |= with_entries(if .key == "aliHCSpotConfig" or .key == "gdtSpotConfig" then .value |= dropSplash else . end) else . end`)
+
+[Mitm]
+hostname = api.gotokeep.com, kad.gotokeep.com

@@ -1,0 +1,28 @@
+#!name = 瑞幸咖啡开屏与弹窗过滤
+#!desc = 过滤瑞幸开屏、首页和菜单营销弹窗，保留首页轮播和点单入口。限制两个共享解析地址的 443 端口，也会影响使用这些地址的其他应用。
+#!system = iOS,iPadOS
+#!date = 2026-12-27
+#!tag = 去广告,瑞幸咖啡
+
+[Rule]
+# 瑞幸 5.6.27 使用 HTTPDNS 时会直连业务 IP，开屏请求会绕过域名复写。
+# 仅限制下列两个共享地址的 443 端口，保留其他端口和瑞幸的网络配置接口。
+# 共享地址上的其他 App 也可能回退到系统解析。使用快速拒绝，避免静默丢弃拖慢首页图片加载。
+AND,((DEST-PORT,443),(IP-CIDR,119.29.29.87/32,no-resolve)),REJECT
+AND,((DEST-PORT,443),(IP-CIDR,119.28.28.87/32,no-resolve)),REJECT
+
+[Rewrite]
+# 开屏投放单独返回成功且不含广告的内容。保留客户端自己的启动标志。
+response if ${url} ~= /^https?:\/\/(?:capi|capisk|ecapi)\.lkcoffee\.com\/resource\/m\/sys\/app\/adposNew\/?(?:\?|$)/ then response.body.mock("json", `{"status":"SUCCESS","data":{}}`, 200)
+
+# 首页和菜单的营销触达。保留同级 common/modules 和取餐提醒 home/ordertips。
+request if ${url} ~= /^https?:\/\/(?:capi|capisk|ecapi)\.lkcoffee\.com\/resource\/m\/sys\/(?:homePage|menu)\/contactor\/modules\/?(?:\?|$)/ then reject(204)
+
+# 商品推荐弹窗。首页商品流 popHomepageFeedList 和点单菜单由独立接口提供。
+request if ${url} ~= /^https?:\/\/(?:capi|capisk|ecapi)\.lkcoffee\.com\/resource\/m\/eorder\/product\/popAppTagProductList\/?(?:\?|$)/ then reject(204)
+
+# 新客与回流营销、AR 活动配置。保留秒杀商品菜单和常规优惠券列表。
+request if ${url} ~= /^https?:\/\/(?:capi|capisk|ecapi)\.lkcoffee\.com\/resource\/(?:m\/activity\/newDormantUser|seckill\/ar\/campaignBaseInfo)\/?(?:\?|$)/ then reject(204)
+
+[Mitm]
+hostname = capi.lkcoffee.com, capisk.lkcoffee.com, ecapi.lkcoffee.com

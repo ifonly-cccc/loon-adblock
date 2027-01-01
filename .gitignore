@@ -1,0 +1,29 @@
+# 本地配置、凭据和诊断材料
+.env
+.env.*
+*.conf
+*.mobileconfig
+*.pem
+*.p12
+*.key
+*.har
+*.pcap*
+*.log
+*.trace
+*.dump
+*.local.*
+private/
+captures/
+*.bak
+*.zip
+*.bundle
+.DS_Store
+__pycache__/
+*.py[cod]
+
+# 新应用的公开说明需与文档地图一并审核
+/docs/*
+!/docs/Keep.md
+!/docs/瑞幸咖啡.md
+!/docs/自如.md
+!/docs/哔哩哔哩.md

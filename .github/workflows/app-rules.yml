@@ -1,0 +1,48 @@
+name: 更新 AI 和抖音分流
+run-name: 更新 AI 和抖音分流
+
+on:
+  schedule:
+    - cron: '13 21 * * *' # 每天北京时间 05:13
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - rules/macos/*.list
+      - rules/licenses/VPSDance-MIT.txt
+      - rules/licenses/v2fly-MIT.txt
+      - scripts/build_app_rules.py
+      - tests/test_app_rules.py
+      - .github/workflows/app-rules.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: app-rules-main
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: 检查分流范围与进程规则
+        run: python3 -m unittest discover -s tests -p test_app_rules.py
+      - name: 生成两份独立订阅
+        run: python3 scripts/build_app_rules.py
+      - name: 只提交有变化的订阅
+        run: |
+          git add -- rules/AI.list rules/Douyin.list
+          if git diff --cached --quiet -- rules/AI.list rules/Douyin.list; then
+            echo "AI 和抖音规则没有变化"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m '自动更新 AI 和抖音分流规则' -- rules/AI.list rules/Douyin.list
+          git push origin HEAD:main
