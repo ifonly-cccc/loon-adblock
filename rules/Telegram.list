@@ -1,7 +1,7 @@
 # Telegram
-# Modified: 2027-01-01
+# Modified: 2027-01-02
 # Rule Count: 44
-# ifonly-cccc 按来源分段，兼容段仅保留选定条目并收窄 Nicegram 匹配。
+# ifonly-cccc 按来源分段，第三方客户端仅匹配选定域名。
 # https://github.com/ifonly-cccc/loon-adblock/tree/main/rules/licenses
 
 # Telegram · 官方网段
@@ -48,12 +48,15 @@ DOMAIN-SUFFIX,tx.me
 DOMAIN-SUFFIX,usercontent.dev
 IP-CIDR,95.161.64.0/20,no-resolve
 
-# LoonLiteRules · blackmatrix7 · GPL v2 · 兼容规则
-# https://raw.githubusercontent.com/Loon0x00/LoonLiteRules/main/proxy/Telegram.list
+# RIPE · Telegram Messenger
+# https://rdap.db.ripe.net/ip/109.239.140.0
+IP-CIDR,109.239.140.0/24,no-resolve
+
+# Telegraph · Nicegram · iMe · Swiftgram
+# ifonly-cccc · 客户端补充
+DOMAIN-SUFFIX,legra.ph
+DOMAIN-SUFFIX,nicegram.me
+DOMAIN-SUFFIX,nicegram.cloud
+DOMAIN-SUFFIX,mbrx.app
 DOMAIN,api.imem.app
 DOMAIN,api.swiftgram.app
-DOMAIN-SUFFIX,legra.ph
-DOMAIN-SUFFIX,mbrx.app
-DOMAIN-SUFFIX,nicegram.app
-DOMAIN-SUFFIX,nicegram.me
-IP-CIDR,109.239.140.0/24,no-resolve

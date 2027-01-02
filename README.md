@@ -29,7 +29,7 @@ iPhone 和 Mac 均可使用。切换到**分流模式**，在 Loon 的「规则�
 | :---: | --- |
 | **[Payment](rules/Payment.list)**<br>[订阅][payment] · [地址][payment-url] | PayPal、Apple Pay 网页支付与扫码、Stripe、Adyen、Visa、Mastercard 等 |
 | **[AI](rules/AI.list)**<br>[订阅][ai] · [地址][ai-url] | ChatGPT、Gemini、Claude、Copilot、Cursor 等。Mac 还可按应用包路径匹配 ChatGPT、Gemini、Antigravity 和 Muse。 |
-| **[Meta](rules/Meta.list)**<br>[订阅][meta] · [地址][meta-url] | Facebook、Instagram、WhatsApp、Messenger、Threads、Meta AI 和 Muse。包含 Graph 接口、媒体 CDN 和共享网段。 |
+| **[Meta](rules/Meta.list)**<br>[订阅][meta] · [地址][meta-url] | Facebook、Instagram、WhatsApp、Messenger、Threads、Meta AI 和 Muse。包含 Graph 接口、媒体 CDN 及 Meta 服务使用的 IPv4 和 IPv6 网段。 |
 | **[Telegram](rules/Telegram.list)**<br>[订阅][telegram] · [地址][telegram-url] | Telegram 官方网段、网页、短链接、媒体 CDN 和部分第三方客户端。Fragment、TON 和 TON Center 也跟随此出口。 |
 | **[Douyin 抖音](rules/Douyin.list)**<br>[订阅][douyin] · [地址][douyin-url] | 国内抖音、抖音电商与支付、火山版和汽水音乐。Mac 还可匹配抖音应用包路径。TikTok 收录在 Streaming 中。 |
 | **[Xiaohongshu 小红书](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/classical/xiaohongshu.list)**<br>[订阅][xiaohongshu] · [地址][xiaohongshu-url] | 小红书主站、分享短链接、图片和视频 CDN，也包含 RedNote 和点点 AI。由 MetaCubeX 直接提供。 |
@@ -43,9 +43,9 @@ iPhone 和 Mac 均可使用。切换到**分流模式**，在 Loon 的「规则�
 <summary>哪些服务可能受到其他规则影响？</summary>
 
 - **共享域名** `js.stripe.com` 同时匹配 Payment 和 AI。若要让共享域名跟随某项服务，将对应的订阅放在其他匹配项之前。
-- **Meta** 也匹配域名中含 `facebook` 或 `fbcdn` 的第三方网站。部分 IP 地址属于共享服务，其他应用访问这些地址时也可能命中。若影响其他服务，可停用 Meta，保留 AI。
+- **Meta** 其他应用使用 Facebook 登录或访问相同的 Graph 接口时也会命中。若影响其他服务，可单独停用 Meta，保留 AI。仅在名称中含有 `facebook` 或 `fbcdn` 的域名不再自动归入 Meta。
 - **支付** 按 `paypal` 关键词匹配时，中国区入口和域名含该词的第三方网站也会命中。发卡行验证页、钱包加卡和商户自有收银台可能走其他出口。
-- **流媒体** 包含共享域名，例如 `buy.itunes.apple.com` 也会走流媒体出口。实际可播放内容取决于平台、账号和出口。
+- **流媒体** 包含共享域名，例如 `buy.itunes.apple.com` 和提供部分 Google 图片的 `ggpht.com`。YouTube 规则不再整域匹配 `gvt1.com`、`gvt2.com` 和 `video.google.com`。实际可播放内容取决于平台、账号和出口。
 
 </details>
 
@@ -54,6 +54,8 @@ iPhone 和 Mac 均可使用。切换到**分流模式**，在 Loon 的「规则�
 **点击后没有打开 Loon？** 用 Safari 打开[本页](https://github.com/ifonly-cccc/loon-adblock#readme)重试，或复制表中的「地址」，在 Loon 的「插件」或「规则」中手动添加。参见 [Loon 导入说明](https://nsloon.app/docs/Scheme/)。
 
 **插件没有生效？** 确认插件已启用，并检查是否有其他插件改写同一请求。可查看 [Keep](docs/Keep.md)、[瑞幸咖啡](docs/瑞幸咖啡.md)、[自如](docs/自如.md) 和 [哔哩哔哩](docs/哔哩哔哩.md) 的使用说明，或查阅[去广告经验](去广告经验.md)。
+
+**分流不符合预期？** 先看请求命中的规则和来源，再检查订阅顺序、策略和更新状态。遇到漏分流、误匹配或上游停止维护时，参见[分流规则复核](分流规则复核.md)。
 
 **如何更新？** 在 Loon 中刷新已添加的远程插件或规则订阅。GitHub Actions 每天检查本仓库六份分流订阅的上游变化，内容有变更时自动发布。小红书订阅直接从 [MetaCubeX](https://github.com/MetaCubeX/meta-rules-dat) 获取更新。
 

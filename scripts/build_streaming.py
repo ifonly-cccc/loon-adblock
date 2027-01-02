@@ -1,33 +1,26 @@
 """Publish attributed YouTube, Media Intl and TikTok rules in Streaming.list."""
 
+import json
 import re
 from datetime import datetime, timezone
-from ipaddress import ip_network
 from pathlib import Path
 from urllib.request import urlopen
 
 OUTPUT = Path(__file__).resolve().parents[1] / "rules" / "Streaming.list"
-YOUTUBE = "https://raw.githubusercontent.com/Loon0x00/LoonLiteRules/main/proxy/YouTube.list"
+GEOSITE = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/classical"
+YOUTUBE = f"{GEOSITE}/youtube.list"
 MEDIA = "https://raw.githubusercontent.com/elianokk/ruleset/main/Loon/Media%20Intl.lsr"
-TIKTOK = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/classical/tiktok.list"
+TIKTOK = f"{GEOSITE}/tiktok.list"
+GOOGLE_PREFIXES = "https://raw.githubusercontent.com/ipverse/as-ip-blocks/master/as/15169/aggregated.json"
+# Only the YOUTUBE-TB allocations registered to YouTube LLC, never all of AS15169.
+YOUTUBE_BLOCKS = {
+    "ipv4": ("172.110.32.0/21", "216.73.80.0/20"),
+    "ipv6": ("2620:120:e000::/40",),
+}
+IOS_CLIENTS = ["USER-AGENT,com.google.ios.youtube/*", "USER-AGENT,com.google.ios.youtubemusic/*"]
 LABEL = r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?"
-
-
-def valid_rule(line, *, domains_only=False):
-    kind, value, *options = line.split(",")
-    if domains_only and (kind not in ("DOMAIN", "DOMAIN-SUFFIX") or "." not in value):
-        return False
-    if kind in ("DOMAIN", "DOMAIN-SUFFIX"):
-        # Media Intl includes brand TLDs such as .hbo and .youtube.
-        return not options and re.fullmatch(rf"{LABEL}(?:\.{LABEL})*", value)
-    if kind == "USER-AGENT":
-        return not options and "youtube" in value.lower() and re.fullmatch(r"[A-Za-z0-9.*_-]+", value)
-    if kind in ("IP-CIDR", "IP-CIDR6"):
-        network = ip_network(value)
-        version = 4 if kind == "IP-CIDR" else 6
-        return (network.version == version and network.prefixlen > 0
-                and options == ["no-resolve"])
-    return line == "DOMAIN-KEYWORD,youtube"
+BRAND_TLDS = {YOUTUBE: {"youtube"}, MEDIA: {"hbo", "imdb", "nico", "youtube"}}
+SHARED_SUFFIXES = {"google.com", "googleapis.com", "googleusercontent.com", "gvt1.com", "gvt2.com", "video.google.com"}
 
 
 def download(url, count_key, required):
@@ -40,62 +33,91 @@ def download(url, count_key, required):
             raise ValueError(f"Missing or incorrect rule count: {url}")
     if not required.issubset(rules):
         raise ValueError(f"Incomplete streaming list: {url}")
-    for line in rules:
-        if not valid_rule(line, domains_only=url == TIKTOK):
-            raise ValueError(f"Unsupported rule from {url}: {line!r}")
-    return list(dict.fromkeys(rules))
+    for rule in rules:
+        kind, _, host = rule.partition(",")
+        if kind == "DOMAIN-SUFFIX":
+            if host.lower() in SHARED_SUFFIXES:
+                raise ValueError(f"Shared Google suffix from {url}: {host}")
+            if host in BRAND_TLDS.get(url, ()):
+                continue
+        if kind not in ("DOMAIN", "DOMAIN-SUFFIX") or not re.fullmatch(rf"{LABEL}(?:\.{LABEL})+", host):
+            raise ValueError(f"Unsupported domain rule from {url}: {rule!r}")
+    return rules
 
 
-def tiktok_additions(existing, tiktok):
-    # Only compact the supplement. Never change the earlier sections' order or scope.
-    suffixes = {line.split(",")[1].lower() for line in existing + tiktok
-                if line.startswith("DOMAIN-SUFFIX,")}
-    seen = {line.lower() for line in existing}
-    for rule in tiktok:
-        key = rule.lower()
-        kind, host = key.split(",")
-        if key in seen or (kind == "domain" and host in suffixes):
-            continue
-        labels = host.split(".")
-        if not any(".".join(labels[i:]) in suffixes for i in range(1, len(labels))):
+def youtube_networks():
+    with urlopen(GOOGLE_PREFIXES, timeout=30) as response:
+        data = json.load(response)
+    if data["asn"] != 15169:
+        raise ValueError("Unexpected AS for YouTube networks")
+    rules = []
+    for family, blocks in YOUTUBE_BLOCKS.items():
+        if not set(blocks).issubset(data["prefixes"][family]):
+            raise ValueError(f"Review changed YouTube {family} allocations")
+        kind = "IP-CIDR" if family == "ipv4" else "IP-CIDR6"
+        rules.extend(f"{kind},{block},no-resolve" for block in blocks)
+    return rules
+
+
+def merge_domains(*groups):
+    # A parent suffix in a later source can cover exact hosts in an earlier one.
+    suffixes = {r.split(",")[1].lower() for group in groups for r in group
+                if r.startswith("DOMAIN-SUFFIX,")}
+    seen = set()
+    for group in groups:
+        merged = []
+        for rule in group:
+            key = rule.lower()
+            kind, host = key.split(",")
+            labels = host.split(".")
+            start = 0 if kind == "domain" else 1
+            if key in seen or any(".".join(labels[i:]) in suffixes for i in range(start, len(labels))):
+                continue
             seen.add(key)
-            yield rule
+            merged.append(rule)
+        yield merged
 
 
 def main():
-    youtube = download(YOUTUBE, "# TOTAL:", {
+    youtube = download(YOUTUBE, None, {
         "DOMAIN-SUFFIX,youtube.com", "DOMAIN-SUFFIX,googlevideo.com", "DOMAIN-SUFFIX,ytimg.com",
+        "DOMAIN,youtubei.googleapis.com", "DOMAIN,yt3.googleusercontent.com",
     })
     media = download(MEDIA, "# Rule Count:", {
         "DOMAIN-SUFFIX,netflix.com", "DOMAIN-SUFFIX,disneyplus.com", "DOMAIN-SUFFIX,primevideo.com",
     })
-    # MetaCubeX classical lists have no rule count header.
     tiktok = download(TIKTOK, None, {
         "DOMAIN-SUFFIX,tiktok.com", "DOMAIN-SUFFIX,tiktokcdn.com",
         "DOMAIN-SUFFIX,tiktokv.com", "DOMAIN-SUFFIX,ttlivecdn.com",
     })
-    seen = set(youtube)
-    extra = [rule for rule in media if rule not in seen]
-    supplement = list(tiktok_additions(youtube + extra, tiktok))
-    count = len(youtube) + len(extra) + len(supplement)
-    print(f"YouTube {len(youtube)}, Media Intl {len(media)}, "
-          f"TikTok {len(tiktok)} (+{len(supplement)}), Streaming {count}")
+    youtube, media, tiktok = merge_domains(youtube, media, tiktok)
+    networks = youtube_networks()
+    count = sum(map(len, (youtube, media, tiktok, networks, IOS_CLIENTS)))
+    print(f"YouTube {len(youtube)} domains, {len(networks)} networks, {len(IOS_CLIENTS)} iOS clients, "
+          f"Media Intl {len(media)}, TikTok {len(tiktok)}, Streaming {count}")
     body = "\n".join([
         f"# Rule Count: {count}",
-        "# ifonly-cccc 汇集三份规则，TikTok 仅补充未覆盖的域名。各段保留原许可。",
+        "# ifonly-cccc 按域名覆盖范围去重。各段保留原许可。",
         "# https://github.com/ifonly-cccc/loon-adblock/tree/main/rules/licenses",
         "",
-        "# YouTube · blackmatrix7/ios_rule_script · GPL v2",
+        "# YouTube · MetaCubeX/meta-rules-dat · GPL v3 · v2fly/domain-list-community · MIT",
         f"# {YOUTUBE}",
         *youtube,
         "",
+        "# YouTube · YOUTUBE-TB · ipverse/as-ip-blocks · CC0 1.0",
+        f"# {GOOGLE_PREFIXES}",
+        *networks,
+        "",
+        "# YouTube / YouTube Music · iOS",
+        *IOS_CLIENTS,
+        "",
         "# Media Intl · elianokk/ruleset · GPL-3.0-only",
         f"# {MEDIA}",
-        *extra,
+        *media,
         "",
         "# TikTok · MetaCubeX/meta-rules-dat · GPL v3 · v2fly/domain-list-community · MIT",
         f"# {TIKTOK}",
-        *supplement,
+        *tiktok,
         "",
     ])
     previous = OUTPUT.read_text(encoding="utf-8") if OUTPUT.exists() else ""
@@ -104,6 +126,7 @@ def main():
         return
     date = datetime.now(timezone.utc).date()
     OUTPUT.write_text(f"# Streaming\n# Modified: {date}\n{body}", encoding="utf-8")
+    print(f"{OUTPUT.name}: {count} rules")
 
 
 if __name__ == "__main__":

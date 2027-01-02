@@ -1,5 +1,6 @@
 """Build the standalone Loon Telegram subscription from public sources."""
 
+import json
 import re
 from datetime import datetime, timezone
 from ipaddress import ip_network
@@ -11,17 +12,12 @@ OFFICIAL = "https://core.telegram.org/resources/cidr.txt"
 META = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo"
 DOMAINS = f"{META}/geosite/classical/telegram.list"
 GEOIP = f"{META}/geoip/telegram.list"
-LEGACY = "https://raw.githubusercontent.com/Loon0x00/LoonLiteRules/main/proxy/Telegram.list"
+RIPE = "https://rdap.db.ripe.net/ip/109.239.140.0"
 LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 
-# Keep only reviewed additions. Never import a whole ASN or the old /16.
-COMPAT = {
-    "DOMAIN,api.imem.app",
-    "DOMAIN,api.swiftgram.app",
-    "DOMAIN-SUFFIX,legra.ph",
-    "DOMAIN-SUFFIX,mbrx.app",
-    "IP-CIDR,109.239.140.0/24,no-resolve",
-}
+# Keep Telegraph's editor, Nicegram's site and services, and client compatibility domains.
+SITES = ("legra.ph", "nicegram.me", "nicegram.cloud", "mbrx.app")
+CLIENT_APIS = ("api.imem.app", "api.swiftgram.app")
 
 
 def download(url):
@@ -56,20 +52,26 @@ def domain_rules(text):
     return rules
 
 
-def compatibility_rules(text):
-    rules = lines(text)
-    count = re.search(r"^# TOTAL: (\d+)\s*$", text, re.MULTILINE)
-    if not count or int(count[1]) != len(rules):
-        raise ValueError("Missing or incorrect LoonLiteRules count")
-    for rule in rules:
-        if rule in COMPAT:
-            yield rule
-        elif rule == "DOMAIN-KEYWORD,nicegram":
-            yield "DOMAIN-SUFFIX,nicegram.app"
-            yield "DOMAIN-SUFFIX,nicegram.me"
+def registered_network(text):
+    # The origin AS is shared. Limit the supplement to Telegram's RIPE assignment.
+    record = json.loads(text)
+    net = ip_network("109.239.140.0/24")
+    if (record.get("name") != "TELEGRAM-NETWORK" or "active" not in record.get("status", [])
+            or record.get("startAddress") != str(net.network_address)
+            or record.get("endAddress") != str(net.broadcast_address)):
+        raise ValueError("Review changed Telegram network assignment")
+    return f"IP-CIDR,{net},no-resolve"
 
 
-def build(official, domains, geoip, legacy):
+def client_rules(sites):
+    suffixes = [line.split(",")[1] for line in sites if line.startswith("DOMAIN-SUFFIX,")]
+    for host in SITES + CLIENT_APIS:
+        if not any(host == suffix or host.endswith("." + suffix) for suffix in suffixes):
+            kind = "DOMAIN" if host in CLIENT_APIS else "DOMAIN-SUFFIX"
+            yield f"{kind},{host}"
+
+
+def build(official, domains, geoip, registration):
     cidrs = list(official_rules(official))
     sites = domain_rules(domains)
     # This network used to match AS62041. Do not import GeoIP's larger aggregates.
@@ -78,31 +80,31 @@ def build(official, domains, geoip, legacy):
         raise ValueError("Incomplete Telegram GeoIP list")
     if "95.161.64.0/20" in meta_ips:
         sites.append("IP-CIDR,95.161.64.0/20,no-resolve")
-    compat = list(compatibility_rules(legacy))
+    extra = list(client_rules(sites))
     body = []
     seen = set()
     for title, source, rules in [
         ("Telegram · 官方网段", f"# {OFFICIAL}", cidrs),
         ("MetaCubeX · Telegram · GPL v3 · V2Fly MIT", f"# {DOMAINS}\n# {GEOIP}", sites),
-        ("LoonLiteRules · blackmatrix7 · GPL v2 · 兼容规则", f"# {LEGACY}", compat),
+        ("RIPE · Telegram Messenger", f"# {RIPE}", [registered_network(registration)]),
+        ("Telegraph · Nicegram · iMe · Swiftgram", "# ifonly-cccc · 客户端补充", extra),
     ]:
         body.extend(["", f"# {title}", source])
         for rule in rules:
             if rule not in seen:
                 seen.add(rule)
                 body.append(rule)
-    print(f"Telegram official {len(cidrs)}, MetaCubeX {len(sites)}, "
-          f"compatibility {len(compat)}, total {len(seen)}")
+    print(f"Telegram official {len(cidrs)}, MetaCubeX {len(sites)}, RIPE 1, clients {len(extra)}, total {len(seen)}")
     return "\n".join([
         f"# Rule Count: {len(seen)}",
-        "# ifonly-cccc 按来源分段，兼容段仅保留选定条目并收窄 Nicegram 匹配。",
+        "# ifonly-cccc 按来源分段，第三方客户端仅匹配选定域名。",
         "# https://github.com/ifonly-cccc/loon-adblock/tree/main/rules/licenses",
         *body, "",
     ])
 
 
 def main():
-    body = build(download(OFFICIAL), download(DOMAINS), download(GEOIP), download(LEGACY))
+    body = build(download(OFFICIAL), download(DOMAINS), download(GEOIP), download(RIPE))
     previous = OUTPUT.read_text(encoding="utf-8") if OUTPUT.exists() else ""
     if re.sub(r"^# Telegram\n# Modified: .*\n", "", previous) == body:
         print("Telegram.list unchanged")

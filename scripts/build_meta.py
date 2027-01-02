@@ -1,5 +1,6 @@
-"""Build the standalone Loon Meta subscription from blackmatrix7 and V2Fly."""
+"""Build the Loon Meta subscription from V2Fly domains and ipverse BGP prefixes."""
 
+import json
 import re
 from datetime import datetime, timezone
 from io import BytesIO
@@ -10,14 +11,18 @@ from zipfile import ZipFile
 
 OUTPUT = Path(__file__).resolve().parents[1] / "rules" / "Meta.list"
 V2FLY_LICENSE = OUTPUT.parent / "licenses" / "v2fly-MIT.txt"
-LOON = "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Loon/Facebook/Facebook.list"
 V2FLY = "https://github.com/v2fly/domain-list-community/archive/refs/heads/master.zip"
 META = "https://github.com/v2fly/domain-list-community/blob/master/data/meta"
+IPVERSE = "https://raw.githubusercontent.com/ipverse/as-ip-blocks/master/as/{}/aggregated.json"
+# Public service and off-net delivery networks. Exclude the corporate network.
+NETWORKS = {32934: "FACEBOOK", 63293: "FACEBOOK-OFFNET"}
 LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 HOST = rf"{LABEL}(?:\.{LABEL})+"
-CORE = {"facebook.com", "fbcdn.net", "instagram.com", "meta.com", "whatsapp.com"}
-KEYWORDS = {"DOMAIN-KEYWORD,facebook", "DOMAIN-KEYWORD,fbcdn"}
-ASN = "IP-ASN,32934,no-resolve"
+CORE = {"facebook.com", "fbcdn.net", "instagram.com", "meta.com", "whatsapp.com",
+        "meta.ai", "muse.ai", "threads.net", "fb.watch", "messenger.com"}
+# Independently verified service domains and former projects. See rules/licenses/README.md.
+EXTRA = ("fbaddins.com", "instagr.am", "whatsapp.biz")
+INDEPENDENT = {"react.com", "reactjs.com", "reactjs.org", "parse.com"}
 
 
 def download(url):
@@ -29,27 +34,7 @@ def lines(text):
     return [s for s in map(str.strip, text.splitlines()) if s and not s.startswith("#")]
 
 
-def loon_rules(text):
-    rules = lines(text)
-    count = re.search(r"^# TOTAL: (\d+)\s*$", text, re.MULTILINE)
-    required = {f"DOMAIN-SUFFIX,{host}" for host in CORE} | KEYWORDS | {
-        ASN, "IP-CIDR,31.13.64.0/18,no-resolve",
-    }
-    if not count or int(count[1]) != len(rules) or not required.issubset(rules):
-        raise ValueError("Incomplete Loon Facebook list")
-    for rule in rules:
-        if rule in KEYWORDS or rule == ASN or re.fullmatch(rf"DOMAIN(?:-SUFFIX)?,{HOST}", rule):
-            continue
-        match = re.fullmatch(r"IP-CIDR,([^,]+),no-resolve", rule)
-        if match:
-            net = ip_network(match[1])
-            if net.version == 4 and net.is_global and net.prefixlen >= 17:
-                continue
-        raise ValueError(f"Unexpected Loon Facebook rule: {rule!r}")
-    return list(dict.fromkeys(rules))
-
-
-def v2fly_rules(archive):
+def domain_rules(archive):
     # Read all included lists from the same revision, without extracting files.
     rules = []
     with ZipFile(BytesIO(archive)) as bundle:
@@ -64,41 +49,56 @@ def v2fly_rules(archive):
                 if not match:
                     raise ValueError(f"Unexpected V2Fly Meta entry: {line!r}")
                 kind = "DOMAIN" if match[1] == "full" else "DOMAIN-SUFFIX"
-                rules.append(f"{kind},{match[2]}")
-    required = CORE | {"meta.ai", "muse.ai", "threads.net", "fb.watch", "messenger.com"}
-    if not all(f"DOMAIN-SUFFIX,{host}" in rules for host in required):
-        raise ValueError("Incomplete V2Fly Meta list")
-    return rules
+                rules.append((kind, match[2]))
 
-
-def build(loon_text, archive):
-    base = loon_rules(loon_text)
-    extra = v2fly_rules(archive)
-    suffixes = {r.split(",")[1] for r in base + extra if r.startswith("DOMAIN-SUFFIX,")}
-    seen = set(base)
-    additions = []
-    for rule in extra:
-        kind, host = rule.split(",")
+    suffixes = {host for kind, host in rules if kind == "DOMAIN-SUFFIX"}
+    if not CORE <= suffixes:
+        raise ValueError(f"Incomplete V2Fly Meta list: {sorted(CORE - suffixes)}")
+    rules.extend(("DOMAIN-SUFFIX", host) for host in EXTRA)
+    suffixes.update(EXTRA)
+    for kind, host in dict.fromkeys(rules):
         labels = host.split(".")
-        start = 0 if kind == "DOMAIN" else 1
-        if rule in seen or any(".".join(labels[i:]) in suffixes for i in range(start, len(labels))):
+        parents = {".".join(labels[i:]) for i in range(1, len(labels))}
+        if host in INDEPENDENT or parents & (INDEPENDENT | suffixes):
             continue
-        seen.add(rule)
-        additions.append(rule)
+        if kind == "DOMAIN" and host in suffixes:
+            continue
+        yield f"{kind},{host}"
 
+
+def network_rules(asn, data):
+    record = json.loads(data)
+    if record["asn"] != asn or record["metadata"]["handle"] != NETWORKS[asn]:
+        raise ValueError(f"Unexpected origin for AS{asn}")
+    for version, kind, shortest in [(4, "IP-CIDR", 14), (6, "IP-CIDR6", 32)]:
+        prefixes = record["prefixes"][f"ipv{version}"]
+        if not prefixes:
+            raise ValueError(f"No IPv{version} routes for AS{asn}")
+        for prefix in prefixes:
+            net = ip_network(prefix)
+            if net.version != version or not net.is_global or net.prefixlen < shortest:
+                raise ValueError(f"Review unexpected AS{asn} prefix: {prefix}")
+            yield f"{kind},{net},no-resolve"
+
+
+def build(archive, routes):
+    domains = list(domain_rules(archive))
+    ips = list(dict.fromkeys(rule for asn in NETWORKS for rule in network_rules(asn, routes[asn])))
     license_text = V2FLY_LICENSE.read_text(encoding="utf-8")
     return "\n".join([
-        f"# Rule Count: {len(seen)}",
+        f"# Rule Count: {len(domains) + len(ips)}",
         "# ifonly-cccc · https://github.com/ifonly-cccc/loon-adblock/tree/main/rules/licenses",
-        "", "# blackmatrix7 · Facebook · GPL v2", f"# {LOON}", *base,
         "", "# V2Fly · Meta · MIT", f"# {META}",
         *[("# " + line).rstrip() for line in license_text.splitlines()],
-        "", *additions, "",
+        "", *domains,
+        "", "# ipverse · Meta · CC0 1.0",
+        *[f"# {IPVERSE.format(asn)}" for asn in NETWORKS], *ips, "",
     ])
 
 
 def main():
-    body = build(download(LOON).decode("utf-8-sig"), download(V2FLY))
+    archive = download(V2FLY)
+    body = build(archive, {asn: download(IPVERSE.format(asn)) for asn in NETWORKS})
     previous = OUTPUT.read_text(encoding="utf-8") if OUTPUT.exists() else ""
     if re.sub(r"^# Meta\n# Modified: .*\n", "", previous) == body:
         print("Meta.list unchanged")

@@ -9,10 +9,11 @@ ifonly-cccc 自 2027-01-01 起通过[生成脚本](../../scripts/build_app_rules
 
 ## Meta
 
-自 2027-01-02 起，ifonly-cccc 通过[生成脚本](../../scripts/build_meta.py)和[更新流程](../../.github/workflows/meta.yml)合并两份上游数据，独立发布 [Meta.list](../Meta.list)。各段保留对应许可，不附加仓库根目录的许可限制。
+[Meta.list](../Meta.list) 由 ifonly-cccc 自 2027-01-02 起通过[生成脚本](../../scripts/build_meta.py)和[更新流程](../../.github/workflows/meta.yml)维护。各段按各自许可提供，不附加仓库根目录的许可限制。
 
-- 主清单来自 blackmatrix7 的 [Loon Facebook 规则](https://github.com/blackmatrix7/ios_rule_script/blob/master/rule/Loon/Facebook/Facebook.list)，保留域名、关键词、AS32934 和带 `no-resolve` 的 IPv4 规则。见[上游来源](https://github.com/blackmatrix7/ios_rule_script/blob/master/rule/Loon/Facebook/README.md)、[原仓库许可](https://github.com/blackmatrix7/ios_rule_script/blob/master/LICENSE)及 [GPL v2 全文](GPL-2.0.txt)。
-- 补充域名来自 [V2Fly 的 Meta 分类](https://github.com/v2fly/domain-list-community/blob/master/data/meta)及其引用的 Facebook、Instagram、Messenger、Meta AI、Oculus、Threads、WhatsApp 等清单。仅补充未覆盖的域名，`full:` 条目保留精确匹配。Copyright (c) 2018-2019 V2Ray，附 [MIT 许可原文](v2fly-MIT.txt)。
+- **域名** 使用 [V2Fly 的 Meta 分类](https://github.com/v2fly/domain-list-community/blob/master/data/meta)及其引用的清单。保留精确主机，删除已被父域覆盖的重复项。Copyright (c) 2018-2019 V2Ray，附 [MIT 许可原文](v2fly-MIT.txt)。
+- **补充与排除** 根据权威 DNS 补充 [fbaddins.com](https://dns.google/resolve?name=fbaddins.com&type=NS)、[instagr.am](https://dns.google/resolve?name=instagr.am&type=NS) 和 [whatsapp.biz](https://dns.google/resolve?name=whatsapp.biz&type=NS)。排除已由[独立基金会维护的 React](https://react.dev/blog/2026/02/24/the-react-foundation) 及已转向 [Parse Platform](https://parseplatform.org/) 的项目入口。
+- **网段** 使用 ipverse 的 [AS32934](https://github.com/ipverse/as-ip-blocks/blob/master/as/32934/aggregated.json) 和 [AS63293](https://github.com/ipverse/as-ip-blocks/blob/master/as/63293/aggregated.json) 公告前缀，按 [CC0 1.0](https://github.com/ipverse/as-ip-blocks/blob/master/LICENSE) 提供。按地址族生成带 `no-resolve` 的 IPv4 和 IPv6 规则，移除宽泛关键词、整条 ASN 匹配及缺少现行服务依据的第三方网段。
 
 ## Telegram
 
@@ -20,16 +21,18 @@ ifonly-cccc 自 2027-01-01 起通过[生成脚本](../../scripts/build_app_rules
 
 - IP 段根据 [Telegram 官方公开的网段](https://core.telegram.org/resources/cidr.txt)生成 Loon 规则，附加 `no-resolve`。
 - MetaCubeX 段取自 [Telegram 域名](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/classical/telegram.list)及 [GeoIP](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geoip/telegram.list) 中选定的补充网段，见[仓库许可](https://github.com/MetaCubeX/meta-rules-dat/blob/master/LICENSE)与 [GPL v3 全文](GPL-3.0-only.txt)。域名来源为 [V2Fly](https://github.com/v2fly/domain-list-community/blob/master/data/telegram)，附 [MIT 原文](v2fly-MIT.txt)。
-- 兼容段取自 [LoonLiteRules](https://github.com/Loon0x00/LoonLiteRules/blob/main/proxy/Telegram.list)，原作者为 [blackmatrix7](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Loon/Telegram)，附 [GPL v2 全文](GPL-2.0.txt)。只采用选定条目，将 Nicegram 关键词收窄为两个域名后缀。
+- [RIPE 登记信息](https://rdap.db.ripe.net/ip/109.239.140.0)用于核对 Telegram Messenger 获分配的 `109.239.140.0/24`，只收录该网段。
+- 客户端补充依据 [Telegram iOS 的 Telegraph 链接处理](https://github.com/TelegramMessenger/Telegram-iOS/blob/4334a025cfdfcbf10ed5d98d5f07914797e7c19f/submodules/UrlHandling/Sources/UrlHandling.swift#L21-L25)、[Swiftgram 配置](https://github.com/Swiftgram/Telegram-iOS/blob/ce4d535ae715c7c700b109d4f44d0cf528c10276/Swiftgram/SGConfig/Sources/File.swift#L5)、[iMe 接口资料](https://files.rks.global/telegram_alt_test_en.pdf#page=11)及 [Nicegram 官方入口](https://github.com/nicegram/Wiki/blob/e3a7aab2547701bb6ed63f35f33dac7857c04e00/reference/official-links.md#L21-L34)。保留 `nicegram.me`，以 `nicegram.cloud` 替换[注册局暂停解析的域名](https://pubapi.registry.google/rdap/domain/nicegram.app) `nicegram.app`。第三方兼容域名 `mbrx.app` 可对照 [Repcz 的 Telegram 清单](https://github.com/Repcz/Tool/blob/X/Surge/Custom/Telegram.list)及其 [MIT 许可](https://github.com/Repcz/Tool/blob/X/LICENSE)。
 
 ## Streaming
 
-`rules/Streaming.list` 分段收录三份独立清单，各段保留原作者和各自的许可，不附加仓库根目录的许可限制。
+[Streaming.list](../Streaming.list) 分段汇集流媒体域名、专用网段与客户端标识，各段保留原作者和各自的许可，不附加仓库根目录的许可限制。
 
-- YouTube 段使用 [LoonLiteRules 的 YouTube.list](https://github.com/Loon0x00/LoonLiteRules/blob/main/proxy/YouTube.list)，原作者为 [blackmatrix7](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Loon/YouTube)，附[原仓库 GPL v2 许可](GPL-2.0.txt)。
+- **YouTube 域名** 使用 [MetaCubeX 的 YouTube 清单](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/classical/youtube.list)，源于 [V2Fly](https://github.com/v2fly/domain-list-community/blob/master/data/youtube)，许可同下方 TikTok 段。去掉 [Google Play 也使用的更新域名](https://support.google.com/work/android/answer/10513641?hl=en)和通用视频搜索入口，iOS 客户端按应用标识和版本分隔符匹配。
+- **YouTube 网段** 依据 [ARIN 对 YouTube LLC 的登记](https://rdap.arin.net/registry/entity/YL-29)，从 [ipverse 的 AS15169 公告](https://github.com/ipverse/as-ip-blocks/blob/master/as/15169/aggregated.json)中仅选取三段 YouTube 专用地址，附加 `no-resolve`。数据采用 [CC0 1.0](https://github.com/ipverse/as-ip-blocks/blob/master/LICENSE)。
 - [Media Intl](https://github.com/elianokk/ruleset/blob/main/Loon/Media%20Intl.lsr) 段由 elianokk 维护，原创整理部分采用 [GPL-3.0-only](GPL-3.0-only.txt)。第三方数据沿用各自许可，参见[上游来源与署名](https://github.com/elianokk/ruleset/blob/main/NOTICE.md)和 [V2Fly MIT 原文](v2fly-MIT.txt)。
 - [TikTok](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/classical/tiktok.list) 段取自 MetaCubeX/meta-rules-dat 的 classical 清单，附[仓库许可 GPL v3](https://github.com/MetaCubeX/meta-rules-dat/blob/master/LICENSE) 和[本地副本](GPL-3.0-only.txt)。[上游配置](https://github.com/MetaCubeX/meta-rules-dat/blob/master/configs/geosite.yaml) 使用 [V2Fly 域名数据](https://github.com/v2fly/domain-list-community/blob/master/data/tiktok)，附 [MIT 原文](v2fly-MIT.txt)。
-- ifonly-cccc 自 2027-01-01 起通过[生成脚本](../../scripts/build_streaming.py)和[更新流程](../../.github/workflows/streaming.yml)汇集三段。前两段按原顺序删除完全重复的规则，TikTok 段仅追加未覆盖的域名。文件头 `Modified` 标明最近一次内容变更的 UTC 日期。
+- ifonly-cccc 自 2027-01-01 起通过[生成脚本](../../scripts/build_streaming.py)和[更新流程](../../.github/workflows/streaming.yml)自动合并。域名按精确主机和后缀覆盖范围跨来源去重。文件头 `Modified` 标明最近一次内容变更的 UTC 日期。
 
 ## Payment
 
