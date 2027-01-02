@@ -13,7 +13,11 @@ ifonly-cccc 自 2027-01-01 起通过[生成脚本](../../scripts/build_app_rules
 
 - **域名** 使用 [V2Fly 的 Meta 分类](https://github.com/v2fly/domain-list-community/blob/master/data/meta)及其引用的清单。保留精确主机，删除已被父域覆盖的重复项。Copyright (c) 2018-2019 V2Ray，附 [MIT 许可原文](v2fly-MIT.txt)。
 - **补充与排除** 根据权威 DNS 补充 [fbaddins.com](https://dns.google/resolve?name=fbaddins.com&type=NS)、[instagr.am](https://dns.google/resolve?name=instagr.am&type=NS) 和 [whatsapp.biz](https://dns.google/resolve?name=whatsapp.biz&type=NS)。排除已由[独立基金会维护的 React](https://react.dev/blog/2026/02/24/the-react-foundation) 及已转向 [Parse Platform](https://parseplatform.org/) 的项目入口。
-- **网段** 使用 ipverse 的 [AS32934](https://github.com/ipverse/as-ip-blocks/blob/master/as/32934/aggregated.json) 和 [AS63293](https://github.com/ipverse/as-ip-blocks/blob/master/as/63293/aggregated.json) 公告前缀，按 [CC0 1.0](https://github.com/ipverse/as-ip-blocks/blob/master/LICENSE) 提供。按地址族生成带 `no-resolve` 的 IPv4 和 IPv6 规则，移除宽泛关键词、整条 ASN 匹配及缺少现行服务依据的第三方网段。
+- **网段** 使用 ipverse 的 [AS32934](https://github.com/ipverse/as-ip-blocks/blob/master/as/32934/aggregated.json) 和 [AS63293](https://github.com/ipverse/as-ip-blocks/blob/master/as/63293/aggregated.json) 公告前缀，按 [CC0 1.0](https://github.com/ipverse/as-ip-blocks/blob/master/LICENSE) 提供。按地址族生成带 `no-resolve` 的 IPv4 和 IPv6 规则。
+- **WhatsApp 历史兼容地址** 按原范围恢复 15 条，共 140 个 IPv4 地址。历史资料仅供复核，当前租户尚未确认。生成脚本保留原范围并与最新公告去重，不自动引入其他云地址。
+  - 8 条 AWS 规则均为单地址，见 [Conners Hua 2019 年的 WhatsApp 分组](https://github.com/GoodHolidays/ConnersHua/blob/daf5dd11deb83c7a2939821c1f2461bab2093e35/Clash/Pro.yaml#L1595-L1604)，附 [MIT 许可](ConnersHua-MIT.txt)。
+  - 7 条 IBM SoftLayer 规则均在 [OONI 保存的 2016 年 WhatsApp 官方地址表](https://github.com/ooni/probe-legacy/blob/e9f6699df43358ea98b8b5f34883e325b392b6f2/ooni/nettests/blocking/whatsapp.py#L18-L104)范围内，见 [OONI 许可](https://github.com/ooni/probe-legacy/blob/e9f6699df43358ea98b8b5f34883e325b392b6f2/LICENSE)。其中 `169.45.248.118/32` 依照上述 Conners Hua 清单只保留单个地址。
+- **排除范围** 按 [Google 官方方法](https://docs.cloud.google.com/vpc/docs/access-apis-external-ip?hl=en)对照地址表，`108.177.8.0/21` 属于 Google 服务范围，与云客户可分配地址无交集。`119.235.224.0/24`、`119.235.232.0/24` 和 `119.235.236.0/23` 与 [LINE 清单](https://github.com/ACL4SSR/ACL4SSR/blob/a901ebd628df86146e4cea79a458b13c1c824843/Clash/Ruleset/Line.list#L12-L15)、[APNIC 登记](https://rdap.apnic.net/autnum/38631)和 [AS38631 公告](https://stat.ripe.net/data/announced-prefixes/data.json?resource=AS38631)一致。整段归入 Meta 会覆盖这些服务的流量。
 
 ## Telegram
 

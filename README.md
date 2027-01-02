@@ -43,7 +43,7 @@ iPhone 和 Mac 均可使用。切换到**分流模式**，在 Loon 的「规则�
 <summary>哪些服务可能受到其他规则影响？</summary>
 
 - **共享域名** `js.stripe.com` 同时匹配 Payment 和 AI。若要让共享域名跟随某项服务，将对应的订阅放在其他匹配项之前。
-- **Meta** 其他应用使用 Facebook 登录或访问相同的 Graph 接口时也会命中。若影响其他服务，可单独停用 Meta，保留 AI。仅在名称中含有 `facebook` 或 `fbcdn` 的域名不再自动归入 Meta。
+- **Meta** 其他应用使用 Facebook 登录或访问相同的 Graph 接口时也会命中。仅在名称中含有 `facebook` 或 `fbcdn` 的域名不再自动归入 Meta。为兼容直接按 IP 连接的请求，恢复了 [WhatsApp 历史地址](rules/licenses/README.md#meta)。当前用途尚未完全确认，地址若已重新分配，其他服务也可能命中。遇到误匹配可单独停用 Meta，保留 AI。
 - **支付** 按 `paypal` 关键词匹配时，中国区入口和域名含该词的第三方网站也会命中。发卡行验证页、钱包加卡和商户自有收银台可能走其他出口。
 - **流媒体** 包含共享域名，例如 `buy.itunes.apple.com` 和提供部分 Google 图片的 `ggpht.com`。YouTube 规则不再整域匹配 `gvt1.com`、`gvt2.com` 和 `video.google.com`。实际可播放内容取决于平台、账号和出口。
 

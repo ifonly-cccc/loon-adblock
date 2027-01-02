@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - rules/licenses/v2fly-MIT.txt
+      - rules/licenses/ConnersHua-MIT.txt
       - scripts/build_meta.py
       - tests/test_meta.py
       - .github/workflows/meta.yml

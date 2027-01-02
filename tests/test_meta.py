@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from io import BytesIO
+from ipaddress import ip_network
 from pathlib import Path
 from unittest.mock import patch
 from zipfile import ZipFile
@@ -52,7 +53,7 @@ class MetaTests(unittest.TestCase):
         self.assertEqual({r for r in rules if r.startswith("IP-")}, {
             "IP-CIDR,31.13.64.0/18,no-resolve", "IP-CIDR6,2a03:2880::/32,no-resolve",
             "IP-CIDR,102.132.112.0/24,no-resolve", "IP-CIDR6,2a03:2887:ff00::/48,no-resolve",
-        })
+        } | {f"IP-CIDR,{prefix},no-resolve" for prefix in meta.WHATSAPP_COMPAT})
         self.assertIn("DOMAIN,cdn.example.org", rules)
         self.assertIn("DOMAIN-SUFFIX,metrics.example.org", rules)
         self.assertFalse(any(r.startswith("DOMAIN-KEYWORD,") for r in rules))
@@ -61,6 +62,27 @@ class MetaTests(unittest.TestCase):
                              ("graph.facebook.com", "facebook.com")]:
             self.assertEqual([s for s in suffixes if host == s or host.endswith("." + s)], [parent])
             self.assertNotIn("DOMAIN," + host, rules)
+
+    def test_whatsapp_keeps_only_reviewed_ranges(self):
+        body = meta.build(archive(), {32934: routes(), 63293: OFFNET})
+        self.assertIn("Copyright (c) 2019 Conners Hua", body)
+        networks = [ip_network(prefix) for prefix in meta.WHATSAPP_COMPAT]
+        self.assertEqual(sorted(n.prefixlen for n in networks), [26, 27, 27] + [32] * 12)
+        self.assertEqual(len({address for net in networks for address in net}), 140)
+        self.assertIn("169.45.248.118/32", meta.WHATSAPP_COMPAT)
+        excluded = ["108.177.8.0/21", "119.235.224.0/24", "119.235.232.0/24", "119.235.236.0/23"]
+        for prefix in excluded:
+            self.assertFalse(any(net.overlaps(ip_network(prefix)) for net in networks))
+
+    def test_whatsapp_compatibility_tracks_coverage_without_widening(self):
+        candidates = ("31.13.64.1/32", "102.132.112.0/24", "192.0.2.8/32", "192.0.2.8/32")
+        with patch.object(meta, "WHATSAPP_COMPAT", candidates):
+            body = meta.build(archive(), {32934: routes(), 63293: OFFNET})
+        rules = meta.lines(body)
+        self.assertTrue(body.startswith(f"# Rule Count: {len(rules)}\n"))
+        self.assertNotIn("IP-CIDR,31.13.64.1/32,no-resolve", rules)
+        self.assertEqual(rules.count("IP-CIDR,102.132.112.0/24,no-resolve"), 1)
+        self.assertEqual(rules.count("IP-CIDR,192.0.2.8/32,no-resolve"), 1)
 
     def test_independent_projects_and_verified_service_domains(self):
         data = archive("react.com\nreactjs.com\nfull:docs.reactjs.org\nparse.com\ninstagr.am\nfull:fbaddins.com")

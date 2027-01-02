@@ -1,4 +1,4 @@
-"""Build the Loon Meta subscription from V2Fly domains and ipverse BGP prefixes."""
+"""Combine V2Fly domains, ipverse routes and selected historical WhatsApp addresses."""
 
 import json
 import re
@@ -11,6 +11,7 @@ from zipfile import ZipFile
 
 OUTPUT = Path(__file__).resolve().parents[1] / "rules" / "Meta.list"
 V2FLY_LICENSE = OUTPUT.parent / "licenses" / "v2fly-MIT.txt"
+CONNERS_LICENSE = OUTPUT.parent / "licenses" / "ConnersHua-MIT.txt"
 V2FLY = "https://github.com/v2fly/domain-list-community/archive/refs/heads/master.zip"
 META = "https://github.com/v2fly/domain-list-community/blob/master/data/meta"
 IPVERSE = "https://raw.githubusercontent.com/ipverse/as-ip-blocks/master/as/{}/aggregated.json"
@@ -23,6 +24,16 @@ CORE = {"facebook.com", "fbcdn.net", "instagram.com", "meta.com", "whatsapp.com"
 # Independently verified service domains and former projects. See rules/licenses/README.md.
 EXTRA = ("fbaddins.com", "instagr.am", "whatsapp.biz")
 INDEPENDENT = {"react.com", "reactjs.com", "reactjs.org", "parse.com"}
+# Keep only the previously covered WhatsApp addresses pending reassessment.
+# The original service lists and their dates are documented in rules/licenses/README.md.
+WHATSAPP_COMPAT = (
+    # SoftLayer. Keep 169.45.248.118 as a single address within the historical /27.
+    "108.168.176.192/26", "108.168.177.0/27", "108.168.180.96/27",
+    "108.168.254.65/32", "108.168.255.224/32", "108.168.255.227/32", "169.45.248.118/32",
+    # EC2. Do not infer adjacent addresses from the provider's routing tables.
+    "3.123.36.126/32", "35.157.215.84/32", "35.157.217.255/32", "52.58.209.134/32",
+    "54.93.124.31/32", "54.162.243.80/32", "54.173.34.141/32", "54.235.23.242/32",
+)
 
 
 def download(url):
@@ -66,11 +77,11 @@ def domain_rules(archive):
         yield f"{kind},{host}"
 
 
-def network_rules(asn, data):
+def announced_networks(asn, data):
     record = json.loads(data)
     if record["asn"] != asn or record["metadata"]["handle"] != NETWORKS[asn]:
         raise ValueError(f"Unexpected origin for AS{asn}")
-    for version, kind, shortest in [(4, "IP-CIDR", 14), (6, "IP-CIDR6", 32)]:
+    for version, shortest in [(4, 14), (6, 32)]:
         prefixes = record["prefixes"][f"ipv{version}"]
         if not prefixes:
             raise ValueError(f"No IPv{version} routes for AS{asn}")
@@ -78,21 +89,36 @@ def network_rules(asn, data):
             net = ip_network(prefix)
             if net.version != version or not net.is_global or net.prefixlen < shortest:
                 raise ValueError(f"Review unexpected AS{asn} prefix: {prefix}")
-            yield f"{kind},{net},no-resolve"
+            yield net
+
+
+def network_rule(net):
+    kind = "IP-CIDR" if net.version == 4 else "IP-CIDR6"
+    return f"{kind},{net},no-resolve"
+
+
+def license_lines(path):
+    return [("# " + line).rstrip() for line in path.read_text(encoding="utf-8").splitlines()]
 
 
 def build(archive, routes):
     domains = list(domain_rules(archive))
-    ips = list(dict.fromkeys(rule for asn in NETWORKS for rule in network_rules(asn, routes[asn])))
-    license_text = V2FLY_LICENSE.read_text(encoding="utf-8")
+    announced = dict.fromkeys(net for asn in NETWORKS for net in announced_networks(asn, routes[asn]))
+    ipv4 = [net for net in announced if net.version == 4]
+    compat = [net for net in dict.fromkeys(map(ip_network, WHATSAPP_COMPAT))
+              if not any(net.subnet_of(parent) for parent in ipv4)]
     return "\n".join([
-        f"# Rule Count: {len(domains) + len(ips)}",
+        f"# Rule Count: {len(domains) + len(announced) + len(compat)}",
         "# ifonly-cccc · https://github.com/ifonly-cccc/loon-adblock/tree/main/rules/licenses",
         "", "# V2Fly · Meta · MIT", f"# {META}",
-        *[("# " + line).rstrip() for line in license_text.splitlines()],
+        *license_lines(V2FLY_LICENSE),
         "", *domains,
         "", "# ipverse · Meta · CC0 1.0",
-        *[f"# {IPVERSE.format(asn)}" for asn in NETWORKS], *ips, "",
+        *[f"# {IPVERSE.format(asn)}" for asn in NETWORKS], *map(network_rule, announced),
+        "", "# WhatsApp · 历史兼容地址，当前用途待核实",
+        "# 依据 WhatsApp 历史网段及 Conners Hua 的 WhatsApp 清单",
+        *license_lines(CONNERS_LICENSE),
+        "", *map(network_rule, compat), "",
     ])
 
 
