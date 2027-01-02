@@ -59,6 +59,8 @@ iPhone 和 Mac 均可使用。切换到**分流模式**，在 Loon 的「规则�
 
 **如何更新？** 在 Loon 中刷新已添加的远程插件或规则订阅。GitHub Actions 每天检查本仓库六份分流订阅的上游变化，内容有变更时自动发布。小红书订阅直接从 [MetaCubeX](https://github.com/MetaCubeX/meta-rules-dat) 获取更新。
 
+**上游重新加入已排除的规则怎么办？** Meta、Telegram 和 Streaming 每次更新都应用[本地增补与排除](分流规则复核.md#持续引用与本地调整)。上游已经覆盖的规则只保留一份，已排除的条目不会随同步重新加入，其他符合条件的新规则照常发布。原订阅地址保持不变。
+
 ## 来源与许可
 
 本仓库原创内容采用 [MITNC-1.0](LICENSE)。Payment、AI、Meta、Telegram、抖音和 Streaming 使用各自的许可，详见[规则来源与许可](rules/licenses/README.md)。

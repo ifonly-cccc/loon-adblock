@@ -8,6 +8,10 @@ on:
   push:
     branches: [main]
     paths:
+      - scripts/rule_merge.py
+      - tests/test_rule_merge.py
+      - rules/licenses/GPL-2.0.txt
+      - rules/overrides/Meta.json
       - rules/licenses/v2fly-MIT.txt
       - rules/licenses/ConnersHua-MIT.txt
       - scripts/build_meta.py
@@ -31,7 +35,9 @@ jobs:
         with:
           ref: main
       - name: 检查 Meta 域名和网段
-        run: python3 -m unittest discover -s tests -p test_meta.py
+        run: |
+          python3 -m unittest discover -s tests -p test_rule_merge.py
+          python3 -m unittest discover -s tests -p test_meta.py
       - name: 合并 Meta 分流规则
         run: python3 scripts/build_meta.py
       - name: 只提交内容发生变化的订阅

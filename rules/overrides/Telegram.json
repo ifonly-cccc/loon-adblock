@@ -1,0 +1,13 @@
+{
+  "add": [
+    "DOMAIN-SUFFIX,legra.ph",
+    "DOMAIN-SUFFIX,nicegram.me",
+    "DOMAIN-SUFFIX,nicegram.cloud",
+    "DOMAIN-SUFFIX,mbrx.app",
+    "DOMAIN,api.imem.app",
+    "DOMAIN,api.swiftgram.app"
+  ],
+  "exclude_suffixes": ["nicegram.app", "telegramdownload.com"],
+  "exact_only": ["api.imem.app", "api.swiftgram.app"],
+  "exclude_cidrs": []
+}

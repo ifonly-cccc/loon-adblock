@@ -7,6 +7,18 @@ ifonly-cccc 自 2027-01-01 起通过[生成脚本](../../scripts/build_app_rules
 - `rules/AI.list` 使用 [VPSDance 的海外 AI 规则](https://github.com/VPSDance/ai-proxy-rules/blob/main/rules/loon/global.list)，Copyright (c) 2026 VPSDance，附 [MIT 许可原文](VPSDance-MIT.txt)及[上游参考来源](https://github.com/VPSDance/ai-proxy-rules#参考来源)。
 - `rules/Douyin.list` 使用 [MetaCubeX 的抖音清单](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/classical/douyin.list)，见[仓库许可](https://github.com/MetaCubeX/meta-rules-dat/blob/master/LICENSE)及 [GPL v3 全文](GPL-3.0-only.txt)。域名来自 [V2Fly 的抖音数据](https://github.com/v2fly/domain-list-community/blob/master/data/douyin)，附 [MIT 许可原文](v2fly-MIT.txt)。
 
+## 持续跟踪的补充清单
+
+Meta、Telegram 和 Streaming 每天从 [blackmatrix7/ios_rule_script](https://github.com/blackmatrix7/ios_rule_script) 的 `master` 分支读取下表中的 Loon 文件，按 [GPL v2 原文](GPL-2.0.txt)保留独立来源段。该仓库于 2026 年 11 月 28 日归档，当前只读。保留引用用于兼容历史规则及跟踪可能恢复的更新。日常新增主要来自各节列出的活跃主源。相同数据不再通过 LoonLiteRules 等镜像重复获取。
+
+| 订阅 | 补充清单与原始出处 | 本仓库的采用范围 |
+| --- | --- | --- |
+| Meta | [Facebook.list](https://github.com/blackmatrix7/ios_rule_script/blob/master/rule/Loon/Facebook/Facebook.list) · [来源](https://github.com/blackmatrix7/ios_rule_script/blob/master/rule/Loon/Facebook/README.md) | 精确域名、域名后缀及[已复核的兼容地址](../overrides/Meta.json)。`fbcdn-a.akamaihd.net` 只匹配该主机。排除停放域名、通用反向解析域名、独立项目及下文列出的第三方网段 |
+| Telegram | [Telegram.list](https://github.com/blackmatrix7/ios_rule_script/blob/master/rule/Loon/Telegram/Telegram.list) · [来源](https://github.com/blackmatrix7/ios_rule_script/blob/master/rule/Loon/Telegram/README.md) | 仅补充域名。[客户端接口](../overrides/Telegram.json)按精确主机匹配，排除 `nicegram.app` 和[已停放的 telegramdownload.com](https://dns.google/resolve?name=telegramdownload.com&type=NS) |
+| Streaming | [YouTube.list](https://github.com/blackmatrix7/ios_rule_script/blob/master/rule/Loon/YouTube/YouTube.list) · [来源](https://github.com/blackmatrix7/ios_rule_script/blob/master/rule/Loon/YouTube/README.md) | 仅补充尚未覆盖的域名。按[本地清单](../overrides/Streaming.json)过滤通用 Google 服务，保留独立核实的专用网段与 iOS 客户端规则 |
+
+各段保留原作者署名和许可。由 ifonly-cccc 自 2027-01-02 起对上述清单筛选、收窄和去重。补充源的通用关键词、整个 ASN、宽泛客户端标识和未经复核的网段均不自动引入。补充段为空表示该版本没有额外覆盖。详见[持续引用与本地调整](../../分流规则复核.md#持续引用与本地调整)。
+
 ## Meta
 
 [Meta.list](../Meta.list) 由 ifonly-cccc 自 2027-01-02 起通过[生成脚本](../../scripts/build_meta.py)和[更新流程](../../.github/workflows/meta.yml)维护。各段按各自许可提供，不附加仓库根目录的许可限制。

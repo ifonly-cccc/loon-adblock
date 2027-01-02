@@ -575,9 +575,14 @@ DOMAIN-SUFFIX,whatsapp.tv
 DOMAIN-SUFFIX,whatsappbrand.com
 DOMAIN-SUFFIX,atmeta.com
 DOMAIN-SUFFIX,meta.com
+
+# blackmatrix7 · Facebook · GPL v2 · 补充域名
+# https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Loon/Facebook/Facebook.list
 DOMAIN-SUFFIX,fbaddins.com
 DOMAIN-SUFFIX,instagr.am
 DOMAIN-SUFFIX,whatsapp.biz
+
+# 本地补充 · rules/overrides/Meta.json
 
 # ipverse · Meta · CC0 1.0
 # https://raw.githubusercontent.com/ipverse/as-ip-blocks/master/as/32934/aggregated.json
@@ -704,8 +709,25 @@ IP-CIDR6,2c0f:ef78:e::/48,no-resolve
 IP-CIDR6,2c0f:ef78:10::/47,no-resolve
 IP-CIDR6,2c0f:ef78:12::/48,no-resolve
 
-# WhatsApp · 历史兼容地址，当前用途待核实
-# 依据 WhatsApp 历史网段及 Conners Hua 的 WhatsApp 清单
+# blackmatrix7 · Facebook · GPL v2 · WhatsApp 历史兼容地址，当前用途待核实
+IP-CIDR,108.168.176.192/26,no-resolve
+IP-CIDR,108.168.177.0/27,no-resolve
+IP-CIDR,108.168.180.96/27,no-resolve
+IP-CIDR,108.168.254.65/32,no-resolve
+IP-CIDR,108.168.255.224/32,no-resolve
+IP-CIDR,108.168.255.227/32,no-resolve
+IP-CIDR,169.45.248.118/32,no-resolve
+IP-CIDR,3.123.36.126/32,no-resolve
+IP-CIDR,35.157.215.84/32,no-resolve
+IP-CIDR,35.157.217.255/32,no-resolve
+IP-CIDR,52.58.209.134/32,no-resolve
+IP-CIDR,54.162.243.80/32,no-resolve
+IP-CIDR,54.173.34.141/32,no-resolve
+IP-CIDR,54.235.23.242/32,no-resolve
+IP-CIDR,54.93.124.31/32,no-resolve
+
+# 本地补充 · 上游未覆盖的地址
+# WhatsApp 历史网段及 Conners Hua 的 WhatsApp 清单
 # MIT License
 #
 # Copyright (c) 2019 Conners Hua
@@ -727,19 +749,3 @@ IP-CIDR6,2c0f:ef78:12::/48,no-resolve
 # LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
-
-IP-CIDR,108.168.176.192/26,no-resolve
-IP-CIDR,108.168.177.0/27,no-resolve
-IP-CIDR,108.168.180.96/27,no-resolve
-IP-CIDR,108.168.254.65/32,no-resolve
-IP-CIDR,108.168.255.224/32,no-resolve
-IP-CIDR,108.168.255.227/32,no-resolve
-IP-CIDR,169.45.248.118/32,no-resolve
-IP-CIDR,3.123.36.126/32,no-resolve
-IP-CIDR,35.157.215.84/32,no-resolve
-IP-CIDR,35.157.217.255/32,no-resolve
-IP-CIDR,52.58.209.134/32,no-resolve
-IP-CIDR,54.93.124.31/32,no-resolve
-IP-CIDR,54.162.243.80/32,no-resolve
-IP-CIDR,54.173.34.141/32,no-resolve
-IP-CIDR,54.235.23.242/32,no-resolve

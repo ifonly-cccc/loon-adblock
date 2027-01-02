@@ -1,0 +1,10 @@
+{
+  "add": [
+    "USER-AGENT,com.google.ios.youtube/*",
+    "USER-AGENT,com.google.ios.youtubemusic/*"
+  ],
+  "exclude_suffixes": ["gvt1.com", "gvt2.com", "video.google.com"],
+  "exclude_roots": ["google.com", "googleapis.com", "googleusercontent.com"],
+  "exact_only": [],
+  "exclude_cidrs": []
+}

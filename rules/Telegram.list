@@ -52,11 +52,13 @@ IP-CIDR,95.161.64.0/20,no-resolve
 # https://rdap.db.ripe.net/ip/109.239.140.0
 IP-CIDR,109.239.140.0/24,no-resolve
 
-# Telegraph · Nicegram · iMe · Swiftgram
-# ifonly-cccc · 客户端补充
-DOMAIN-SUFFIX,legra.ph
-DOMAIN-SUFFIX,nicegram.me
-DOMAIN-SUFFIX,nicegram.cloud
-DOMAIN-SUFFIX,mbrx.app
+# blackmatrix7 · Telegram · GPL v2 · 补充域名
+# https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Loon/Telegram/Telegram.list
 DOMAIN,api.imem.app
 DOMAIN,api.swiftgram.app
+DOMAIN-SUFFIX,legra.ph
+DOMAIN-SUFFIX,mbrx.app
+
+# 本地补充 · rules/overrides/Telegram.json
+DOMAIN-SUFFIX,nicegram.me
+DOMAIN-SUFFIX,nicegram.cloud

@@ -6,9 +6,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.request import urlopen
 
+if __package__:
+    from . import rule_merge as merge
+else:
+    import rule_merge as merge
+
 OUTPUT = Path(__file__).resolve().parents[1] / "rules" / "Streaming.list"
 GEOSITE = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/classical"
 YOUTUBE = f"{GEOSITE}/youtube.list"
+YOUTUBE_SUPPLEMENT = merge.source_url("YouTube")
 MEDIA = "https://raw.githubusercontent.com/elianokk/ruleset/main/Loon/Media%20Intl.lsr"
 TIKTOK = f"{GEOSITE}/tiktok.list"
 GOOGLE_PREFIXES = "https://raw.githubusercontent.com/ipverse/as-ip-blocks/master/as/15169/aggregated.json"
@@ -17,10 +23,8 @@ YOUTUBE_BLOCKS = {
     "ipv4": ("172.110.32.0/21", "216.73.80.0/20"),
     "ipv6": ("2620:120:e000::/40",),
 }
-IOS_CLIENTS = ["USER-AGENT,com.google.ios.youtube/*", "USER-AGENT,com.google.ios.youtubemusic/*"]
 LABEL = r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?"
 BRAND_TLDS = {YOUTUBE: {"youtube"}, MEDIA: {"hbo", "imdb", "nico", "youtube"}}
-SHARED_SUFFIXES = {"google.com", "googleapis.com", "googleusercontent.com", "gvt1.com", "gvt2.com", "video.google.com"}
 
 
 def download(url, count_key, required):
@@ -35,11 +39,8 @@ def download(url, count_key, required):
         raise ValueError(f"Incomplete streaming list: {url}")
     for rule in rules:
         kind, _, host = rule.partition(",")
-        if kind == "DOMAIN-SUFFIX":
-            if host.lower() in SHARED_SUFFIXES:
-                raise ValueError(f"Shared Google suffix from {url}: {host}")
-            if host in BRAND_TLDS.get(url, ()):
-                continue
+        if kind == "DOMAIN-SUFFIX" and host in BRAND_TLDS.get(url, ()):
+            continue
         if kind not in ("DOMAIN", "DOMAIN-SUFFIX") or not re.fullmatch(rf"{LABEL}(?:\.{LABEL})+", host):
             raise ValueError(f"Unsupported domain rule from {url}: {rule!r}")
     return rules
@@ -59,25 +60,6 @@ def youtube_networks():
     return rules
 
 
-def merge_domains(*groups):
-    # A parent suffix in a later source can cover exact hosts in an earlier one.
-    suffixes = {r.split(",")[1].lower() for group in groups for r in group
-                if r.startswith("DOMAIN-SUFFIX,")}
-    seen = set()
-    for group in groups:
-        merged = []
-        for rule in group:
-            key = rule.lower()
-            kind, host = key.split(",")
-            labels = host.split(".")
-            start = 0 if kind == "domain" else 1
-            if key in seen or any(".".join(labels[i:]) in suffixes for i in range(start, len(labels))):
-                continue
-            seen.add(key)
-            merged.append(rule)
-        yield merged
-
-
 def main():
     youtube = download(YOUTUBE, None, {
         "DOMAIN-SUFFIX,youtube.com", "DOMAIN-SUFFIX,googlevideo.com", "DOMAIN-SUFFIX,ytimg.com",
@@ -90,10 +72,14 @@ def main():
         "DOMAIN-SUFFIX,tiktok.com", "DOMAIN-SUFFIX,tiktokcdn.com",
         "DOMAIN-SUFFIX,tiktokv.com", "DOMAIN-SUFFIX,ttlivecdn.com",
     })
-    youtube, media, tiktok = merge_domains(youtube, media, tiktok)
-    networks = youtube_networks()
-    count = sum(map(len, (youtube, media, tiktok, networks, IOS_CLIENTS)))
-    print(f"YouTube {len(youtube)} domains, {len(networks)} networks, {len(IOS_CLIENTS)} iOS clients, "
+    with urlopen(YOUTUBE_SUPPLEMENT, timeout=30) as response:
+        supplement = merge.supplement("YouTube", response.read().decode("utf-8-sig"))
+    groups = merge.combine("Streaming", youtube, media, tiktok, youtube_networks(),
+                           supplement, merge.local("Streaming"))
+    youtube, media, tiktok, networks, supplement, local = groups
+    count = sum(map(len, groups))
+    print(f"YouTube {len(youtube)} domains, {len(networks)} networks, "
+          f"{len(supplement)} supplemental domains, {len(local)} local rules, "
           f"Media Intl {len(media)}, TikTok {len(tiktok)}, Streaming {count}")
     body = "\n".join([
         f"# Rule Count: {count}",
@@ -104,12 +90,16 @@ def main():
         f"# {YOUTUBE}",
         *youtube,
         "",
+        "# blackmatrix7 · YouTube · GPL v2 · 补充域名",
+        f"# {YOUTUBE_SUPPLEMENT}",
+        *supplement,
+        "",
         "# YouTube · YOUTUBE-TB · ipverse/as-ip-blocks · CC0 1.0",
         f"# {GOOGLE_PREFIXES}",
         *networks,
         "",
-        "# YouTube / YouTube Music · iOS",
-        *IOS_CLIENTS,
+        "# 本地补充 · YouTube / YouTube Music · iOS",
+        *local,
         "",
         "# Media Intl · elianokk/ruleset · GPL-3.0-only",
         f"# {MEDIA}",

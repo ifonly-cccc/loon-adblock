@@ -8,6 +8,10 @@ on:
   push:
     branches: [main]
     paths:
+      - scripts/rule_merge.py
+      - tests/test_rule_merge.py
+      - rules/licenses/GPL-2.0.txt
+      - rules/overrides/Telegram.json
       - scripts/build_telegram.py
       - tests/test_telegram.py
       - .github/workflows/telegram.yml
@@ -29,7 +33,9 @@ jobs:
         with:
           ref: main
       - name: 检查 Telegram 域名和网段
-        run: python3 -m unittest discover -s tests -p test_telegram.py
+        run: |
+          python3 -m unittest discover -s tests -p test_rule_merge.py
+          python3 -m unittest discover -s tests -p test_telegram.py
       - name: 合并 Telegram 分流规则
         run: python3 scripts/build_telegram.py
       - name: 只提交内容发生变化的订阅

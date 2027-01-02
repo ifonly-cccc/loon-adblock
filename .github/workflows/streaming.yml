@@ -8,6 +8,10 @@ on:
   push:
     branches: [main]
     paths:
+      - scripts/rule_merge.py
+      - tests/test_rule_merge.py
+      - rules/licenses/GPL-2.0.txt
+      - rules/overrides/Streaming.json
       - scripts/build_streaming.py
       - tests/test_streaming.py
       - .github/workflows/streaming.yml
@@ -29,7 +33,9 @@ jobs:
         with:
           ref: main
       - name: 检查域名去重与上游校验
-        run: python3 -m unittest discover -s tests -p test_streaming.py
+        run: |
+          python3 -m unittest discover -s tests -p test_rule_merge.py
+          python3 -m unittest discover -s tests -p test_streaming.py
       - name: 合并 YouTube、Media Intl 与 TikTok
         run: python3 scripts/build_streaming.py
       - name: 只提交内容发生变化的订阅

@@ -1,4 +1,4 @@
-"""Combine V2Fly domains, ipverse routes and selected historical WhatsApp addresses."""
+"""Build Meta from V2Fly, ipverse and reviewed Loon supplements."""
 
 import json
 import re
@@ -8,6 +8,11 @@ from ipaddress import ip_network
 from pathlib import Path
 from urllib.request import urlopen
 from zipfile import ZipFile
+
+if __package__:
+    from . import rule_merge as merge
+else:
+    import rule_merge as merge
 
 OUTPUT = Path(__file__).resolve().parents[1] / "rules" / "Meta.list"
 V2FLY_LICENSE = OUTPUT.parent / "licenses" / "v2fly-MIT.txt"
@@ -21,19 +26,7 @@ LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 HOST = rf"{LABEL}(?:\.{LABEL})+"
 CORE = {"facebook.com", "fbcdn.net", "instagram.com", "meta.com", "whatsapp.com",
         "meta.ai", "muse.ai", "threads.net", "fb.watch", "messenger.com"}
-# Independently verified service domains and former projects. See rules/licenses/README.md.
-EXTRA = ("fbaddins.com", "instagr.am", "whatsapp.biz")
-INDEPENDENT = {"react.com", "reactjs.com", "reactjs.org", "parse.com"}
-# Keep only the previously covered WhatsApp addresses pending reassessment.
-# The original service lists and their dates are documented in rules/licenses/README.md.
-WHATSAPP_COMPAT = (
-    # SoftLayer. Keep 169.45.248.118 as a single address within the historical /27.
-    "108.168.176.192/26", "108.168.177.0/27", "108.168.180.96/27",
-    "108.168.254.65/32", "108.168.255.224/32", "108.168.255.227/32", "169.45.248.118/32",
-    # EC2. Do not infer adjacent addresses from the provider's routing tables.
-    "3.123.36.126/32", "35.157.215.84/32", "35.157.217.255/32", "52.58.209.134/32",
-    "54.93.124.31/32", "54.162.243.80/32", "54.173.34.141/32", "54.235.23.242/32",
-)
+SUPPLEMENT = merge.source_url("Facebook")
 
 
 def download(url):
@@ -65,16 +58,7 @@ def domain_rules(archive):
     suffixes = {host for kind, host in rules if kind == "DOMAIN-SUFFIX"}
     if not CORE <= suffixes:
         raise ValueError(f"Incomplete V2Fly Meta list: {sorted(CORE - suffixes)}")
-    rules.extend(("DOMAIN-SUFFIX", host) for host in EXTRA)
-    suffixes.update(EXTRA)
-    for kind, host in dict.fromkeys(rules):
-        labels = host.split(".")
-        parents = {".".join(labels[i:]) for i in range(1, len(labels))}
-        if host in INDEPENDENT or parents & (INDEPENDENT | suffixes):
-            continue
-        if kind == "DOMAIN" and host in suffixes:
-            continue
-        yield f"{kind},{host}"
+    return [f"{kind},{host}" for kind, host in rules]
 
 
 def announced_networks(asn, data):
@@ -101,30 +85,40 @@ def license_lines(path):
     return [("# " + line).rstrip() for line in path.read_text(encoding="utf-8").splitlines()]
 
 
-def build(archive, routes):
-    domains = list(domain_rules(archive))
-    announced = dict.fromkeys(net for asn in NETWORKS for net in announced_networks(asn, routes[asn]))
-    ipv4 = [net for net in announced if net.version == 4]
-    compat = [net for net in dict.fromkeys(map(ip_network, WHATSAPP_COMPAT))
-              if not any(net.subnet_of(parent) for parent in ipv4)]
+def build(archive, routes, facebook):
+    primary = domain_rules(archive)
+    prefixes = [network_rule(net) for asn in NETWORKS for net in announced_networks(asn, routes[asn])]
+    extra = merge.supplement("Facebook", facebook)
+    domains, announced, supplement, fallback = merge.combine(
+        "Meta", primary, prefixes, extra, merge.local("Meta")
+    )
+    count = sum(map(len, (domains, announced, supplement, fallback)))
+    print(f"Meta {count} rules, blackmatrix7 {len(supplement)}, local {len(fallback)}")
     return "\n".join([
-        f"# Rule Count: {len(domains) + len(announced) + len(compat)}",
+        f"# Rule Count: {count}",
         "# ifonly-cccc · https://github.com/ifonly-cccc/loon-adblock/tree/main/rules/licenses",
         "", "# V2Fly · Meta · MIT", f"# {META}",
         *license_lines(V2FLY_LICENSE),
         "", *domains,
+        "", "# blackmatrix7 · Facebook · GPL v2 · 补充域名", f"# {SUPPLEMENT}",
+        *[s for s in supplement if s.startswith("DOMAIN")],
+        "", "# 本地补充 · rules/overrides/Meta.json",
+        *[s for s in fallback if s.startswith("DOMAIN")],
         "", "# ipverse · Meta · CC0 1.0",
-        *[f"# {IPVERSE.format(asn)}" for asn in NETWORKS], *map(network_rule, announced),
-        "", "# WhatsApp · 历史兼容地址，当前用途待核实",
-        "# 依据 WhatsApp 历史网段及 Conners Hua 的 WhatsApp 清单",
+        *[f"# {IPVERSE.format(asn)}" for asn in NETWORKS], *announced,
+        "", "# blackmatrix7 · Facebook · GPL v2 · WhatsApp 历史兼容地址，当前用途待核实",
+        *[s for s in supplement if s.startswith("IP-")],
+        "", "# 本地补充 · 上游未覆盖的地址",
+        "# WhatsApp 历史网段及 Conners Hua 的 WhatsApp 清单",
         *license_lines(CONNERS_LICENSE),
-        "", *map(network_rule, compat), "",
+        *[s for s in fallback if s.startswith("IP-")], "",
     ])
 
 
 def main():
     archive = download(V2FLY)
-    body = build(archive, {asn: download(IPVERSE.format(asn)) for asn in NETWORKS})
+    routes = {asn: download(IPVERSE.format(asn)) for asn in NETWORKS}
+    body = build(archive, routes, download(SUPPLEMENT).decode("utf-8-sig"))
     previous = OUTPUT.read_text(encoding="utf-8") if OUTPUT.exists() else ""
     if re.sub(r"^# Meta\n# Modified: .*\n", "", previous) == body:
         print("Meta.list unchanged")
