@@ -7,6 +7,13 @@ ifonly-cccc 自 2027-01-01 起通过[生成脚本](../../scripts/build_app_rules
 - `rules/AI.list` 使用 [VPSDance 的海外 AI 规则](https://github.com/VPSDance/ai-proxy-rules/blob/main/rules/loon/global.list)，Copyright (c) 2026 VPSDance，附 [MIT 许可原文](VPSDance-MIT.txt)及[上游参考来源](https://github.com/VPSDance/ai-proxy-rules#参考来源)。
 - `rules/Douyin.list` 使用 [MetaCubeX 的抖音清单](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/classical/douyin.list)，见[仓库许可](https://github.com/MetaCubeX/meta-rules-dat/blob/master/LICENSE)及 [GPL v3 全文](GPL-3.0-only.txt)。域名来自 [V2Fly 的抖音数据](https://github.com/v2fly/domain-list-community/blob/master/data/douyin)，附 [MIT 许可原文](v2fly-MIT.txt)。
 
+## Meta
+
+自 2027-01-02 起，ifonly-cccc 通过[生成脚本](../../scripts/build_meta.py)和[更新流程](../../.github/workflows/meta.yml)合并两份上游数据，独立发布 [Meta.list](../Meta.list)。各段保留对应许可，不附加仓库根目录的许可限制。
+
+- 主清单来自 blackmatrix7 的 [Loon Facebook 规则](https://github.com/blackmatrix7/ios_rule_script/blob/master/rule/Loon/Facebook/Facebook.list)，保留域名、关键词、AS32934 和带 `no-resolve` 的 IPv4 规则。见[上游来源](https://github.com/blackmatrix7/ios_rule_script/blob/master/rule/Loon/Facebook/README.md)、[原仓库许可](https://github.com/blackmatrix7/ios_rule_script/blob/master/LICENSE)及 [GPL v2 全文](GPL-2.0.txt)。
+- 补充域名来自 [V2Fly 的 Meta 分类](https://github.com/v2fly/domain-list-community/blob/master/data/meta)及其引用的 Facebook、Instagram、Messenger、Meta AI、Oculus、Threads、WhatsApp 等清单。仅补充未覆盖的域名，`full:` 条目保留精确匹配。Copyright (c) 2018-2019 V2Ray，附 [MIT 许可原文](v2fly-MIT.txt)。
+
 ## Telegram
 
 `rules/Telegram.list` 自 2027-01-01 起由 ifonly-cccc 通过[脚本](../../scripts/build_telegram.py)和[工作流](../../.github/workflows/telegram.yml)分段汇集、去重。各段保留原始来源和各自许可，不附加仓库根目录的许可限制。

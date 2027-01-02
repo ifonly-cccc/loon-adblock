@@ -1,0 +1,46 @@
+name: 更新 Meta 分流
+run-name: 更新 Meta 分流
+
+on:
+  schedule:
+    - cron: '27 21 * * *' # 每天北京时间 05:27
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - rules/licenses/v2fly-MIT.txt
+      - scripts/build_meta.py
+      - tests/test_meta.py
+      - .github/workflows/meta.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: meta-main
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: 检查 Meta 域名和网段
+        run: python3 -m unittest discover -s tests -p test_meta.py
+      - name: 合并 Meta 分流规则
+        run: python3 scripts/build_meta.py
+      - name: 只提交内容发生变化的订阅
+        run: |
+          git add -- rules/Meta.list
+          if git diff --cached --quiet -- rules/Meta.list; then
+            echo "Meta 规则没有变化"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m '自动更新 Meta 分流规则' -- rules/Meta.list
+          git push origin HEAD:main
